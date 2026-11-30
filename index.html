@@ -236,7 +236,7 @@ button.rowx,a.rowx{cursor:pointer}
   <div class="side-nav" id="side-nav"></div>
   <div class="side-foot">
     <span class="updated" id="sync-note">On this phone</span>
-    <span class="updated">App version 7</span>
+    <span class="updated">App version 8</span>
   </div>
 </nav>
 <div class="scrim menu" onclick="menu(false)"></div>
@@ -466,35 +466,6 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt
 const first = n => String(n||'').split(' ')[0];
 const byId = id => S.db.clients.find(c => c.id === id);
 
-/* The starting list, used only if this phone has never run the Renewal Desk.
-   paid2026: true = 2026 renewal collected · false = outstanding · null = not yet due */
-const SEED = [
-  {name:'Brian',             amount:20000, anchor:'2024-01-07', paid2026:true},
-  {name:'Vinod Mane',        amount:15000, anchor:'2023-01-20', paid2026:true},
-  {name:'Anurag Sharma',     amount:15000, anchor:'2024-01-23', paid2026:true},
-  {name:'Indranil Deshmukh', amount:15000, anchor:'2025-02-10', paid2026:true},
-  {name:'Ambikesh',          amount:15000, anchor:'2025-04-01', paid2026:true},
-  {name:'Sundram',           amount:15000, anchor:'2026-06-01', paid2026:true},
-  {name:'Nashwin',           amount:15000, anchor:'2025-06-24', paid2026:false},
-  {name:'Vikrant Bharadwaj', amount:15000, anchor:'2025-06-24', paid2026:false},
-  {name:'Capt Arun',         amount:15000, anchor:'2025-08-13', paid2026:null},
-  {name:'Swayam Gupta',      amount:15000, anchor:'2023-09-01', paid2026:null},
-  {name:'Swapan Kumar Paul', amount:10000, anchor:'2025-10-04', paid2026:null}
-];
-function seed(){
-  const db = R2R.normalize({});
-  const in2026 = a => { const y = Math.max(2026, +a.slice(0,4)); return R2R.addYears(a, y - +a.slice(0,4)); };
-  SEED.forEach((s,i) => {
-    const r = in2026(s.anchor);
-    db.clients.push({ id:'c'+i, name:s.name, amount:s.amount, anchor:s.anchor,
-      due: s.paid2026===true ? R2R.addYears(r,1) : r, email:'', phone:'', note:'', status:'active' });
-  });
-  SEED.filter(s=>s.paid2026===true).map(s=>({...s, on:in2026(s.anchor)})).sort((a,b)=>a.on<b.on?-1:1).forEach(s => {
-    const c = db.clients.find(x=>x.name===s.name);
-    db.receipts.push({ id:'r'+c.id, clientId:c.id, name:c.name, amount:s.amount, date:s.on, no:R2R.nextNo(db, s.on), period:s.on });
-  });
-  return R2R.normalize(db);
-}
 /* carry over the list saved by the previous version of the app on this phone */
 function migrate(old){
   const db = { clients:[], receipts: old.receipts || [], cfg: Object.assign({}, old.cfg||{}), seq: old.seq || {}, meta:{} };
@@ -518,7 +489,7 @@ function load(){
     const old = store.get(KEY_OLD);
     if (old) { try { S.db = migrate(JSON.parse(old)); } catch(e) { S.db = null; } }
   }
-  if (!S.db) S.db = seed();
+  if (!S.db) S.db = R2R.normalize({});          // never show a made-up list on a new device
   try { S.conn = JSON.parse(store.get(KEY_CONN) || 'null'); } catch(e) { S.conn = null; }
   persist();
 }
@@ -611,7 +582,23 @@ function renderSync(){
   else n.textContent = S.synced ? `Synced ${S.synced.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}` : 'Connected to autopilot';
 }
 
+function connectCard(title, text){
+  return `<div class="cardx pad">
+      <div class="a" style="font-weight:700;font-size:15px">${title}</div>
+      <p class="muted" style="margin:6px 0 12px">${text}</p>
+      <div class="fld"><label for="conn-link">Connection link or device link</label><input id="conn-link" placeholder="https://script.google.com/macros/s/…/exec?key=…" autocomplete="off"></div>
+      <button class="btn" style="margin-top:12px" onclick="connect()">Connect</button>
+    </div>`;
+}
 function vToday(){
+  if (!S.conn && !S.db.clients.length) return `<div class="pg-head"><div class="pg-kicker">R2R Tutorials</div><div class="pg-big">Renewal Desk</div>
+      <div class="pg-sub dim">Connect this device to see your clients</div></div>
+    ${connectCard('Connect to your Google Sheet', 'Easiest: on your connected phone, open Setup → <b>Link for another device</b>, send it to yourself and open it here. Or paste your connection link below.')}
+    <div class="stack"><a class="link-btn" href="#add" style="text-align:center">Or start a list on this device only</a></div>`;
+  return (!S.conn ? `<div class="blush" style="margin-bottom:16px"><h4>Not connected · this list may be out of date</h4>
+      <div style="font-size:13px;line-height:1.5">It's only saved on this device. <a href="#setup" style="font-weight:700">Connect to your Google Sheet</a> to see your real, current list.</div></div>` : '') + vTodayInner();
+}
+function vTodayInner(){
   const t = today(), fy = R2R.fyOf(t), f = figures(fy);
   const withState = f.active.map(c => ({ c, s:R2R.state(c, t) }));
   const ready = withState.filter(x => x.s.phase === 'ready' || x.s.waHead);
@@ -830,17 +817,15 @@ function vForm(id){
 
 function vSetup(){
   const cfg = S.db.cfg, m = S.db.meta || {};
-  const ap = !S.conn ? `<div class="cardx pad">
-      <div class="a" style="font-weight:700;font-size:15px">Connect autopilot</div>
-      <p class="muted" style="margin:6px 0 12px">Paste the connection link from your Google Sheet (R2R menu → Show connection link). Your clients then live in the Sheet, and emails go out every morning on their own.</p>
-      <div class="fld"><label for="conn-link">Connection link</label><input id="conn-link" placeholder="https://script.google.com/macros/s/…/exec?key=…" autocomplete="off"></div>
-      <button class="btn" style="margin-top:12px" onclick="connect()">Connect</button>
-    </div>` : `<div class="cardx">
+  const ap = !S.conn ? connectCard('Connect autopilot', 'Open a device link from your connected phone, or paste your connection link (…/exec?key=…). Your clients then come from the Google Sheet, and emails go out every morning on their own.')
+    : `<div class="cardx">
       <div class="rowx"><div><div class="a">Mode</div><div class="b">${cfg.live ? 'Emails go to clients' : 'Test mode · nothing goes to clients'}</div></div>
         <span class="tag ${cfg.live?'sent':'sched'}">${cfg.live ? 'LIVE' : 'TEST'}</span></div>
       <div class="rowx"><div><div class="a">Last morning run</div><div class="b ${m.lastOk===false?'neg':''}">${m.lastRun ? new Date(m.lastRun).toLocaleString([], {day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}) + (m.lastOk===false ? ' · failed: ' + esc(m.lastError) : ' · OK') : 'Not run yet · first run tomorrow 07:00'}</div></div></div>
       <div class="rowx"><div><div class="a">This phone</div><div class="b">${S.synced ? 'Synced ' + S.synced.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}) : 'Not synced yet'}</div></div>
         <button class="pill-btn" onclick="pull(false)">Sync</button></div>
+      <div class="rowx"><div><div class="a">Another device</div><div class="b">Send yourself a link that connects it in one tap. Keep it private.</div></div>
+        <button class="pill-btn" onclick="shareDeviceLink()">Link for another device</button></div>
     </div>
     <div class="stack" style="margin-top:4px">
       ${cfg.live ? `<button class="pill-btn" style="min-height:48px" onclick="setLive(false)">Back to test mode</button>`
@@ -889,7 +874,7 @@ function vSetup(){
     <div class="btn-row"><button class="pill-btn" onclick="exportBackup()">Export backup</button>
       <button class="pill-btn" onclick="document.getElementById('imp').click()">Import backup</button></div></div>
   <div class="sec">Install</div>
-  <div class="cardx pad"><p class="muted" style="margin:0">${installHint()} App version 7.</p>
+  <div class="cardx pad"><p class="muted" style="margin:0">${installHint()} App version 8.</p>
     ${deferredInstall ? `<button class="btn" style="margin-top:12px" onclick="doInstall()">Add to home screen</button>` : ''}</div>`;
 }
 
@@ -1051,8 +1036,23 @@ function closeInvoice(){ document.getElementById('inv-wrap').classList.remove('o
 function printInvoice(){ document.body.classList.add('printing'); window.print(); setTimeout(()=>document.body.classList.remove('printing'), 500); }
 
 /* --- autopilot connection --- */
-async function connect(){
-  const raw = document.getElementById('conn-link').value.trim();
+const APP_HOME = 'https://learn2earninvesting-maker.github.io/r2r-renewal-desk/';
+function deviceLink(){ return S.conn ? APP_HOME + '#connect=' + encodeURIComponent(S.conn.url + '?key=' + S.conn.key) : ''; }
+async function shareDeviceLink(){
+  const link = deviceLink(), text = 'R2R Renewal Desk: open this on your other device to connect it.\n' + link;
+  if (navigator.share) { try { await navigator.share({ title:'Renewal Desk device link', text }); return; } catch(e) { if (e.name === 'AbortError') return; } }
+  copy(link, 'Device link copied · send it to yourself and open it on the other device');
+}
+async function connectFromHash(){
+  const m = /^#connect=(.+)$/.exec(location.hash); if (!m) return false;
+  history.replaceState(null, '', location.pathname + '#today');
+  let link; try { link = decodeURIComponent(m[1]); } catch(e) { toast('That device link is damaged. Send it again.'); return true; }
+  if (S.conn && link === S.conn.url + '?key=' + S.conn.key) { toast('This device is already connected'); pull(true); return true; }
+  await connect(link); return true;
+}
+async function connect(rawLink){
+  let raw = (rawLink || document.getElementById('conn-link')?.value || '').trim();
+  const dl = /#connect=(.+)$/.exec(raw); if (dl) { try { raw = decodeURIComponent(dl[1]); } catch(e) {} }   // a pasted device link
   let url, key;
   try { const u = new URL(raw); key = u.searchParams.get('key'); url = u.origin + u.pathname; } catch(e) {}
   if (!url || !/script\.google(usercontent)?\.com$/.test(new URL(url).hostname)) return connErr('That isn’t the connection link. In the Sheet use R2R → Show connection link and copy the whole thing.');
@@ -1070,7 +1070,7 @@ async function connect(){
     if (!j.ok) throw new Error(j.error);
     S.conn = { url, key }; store.set(KEY_CONN, JSON.stringify(S.conn));
     const server = R2R.normalize(j.db);
-    if (!server.clients.length && S.db.clients.length) {
+    if (!server.clients.length && S.db.clients.length && confirm(`Your Sheet is empty. Copy the ${S.db.clients.length} clients on this device into it?`)) {
       await call('import', { db: S.db });
       toast(`Connected · your ${S.db.clients.length} clients are now in the Sheet`);
     } else {
@@ -1083,6 +1083,7 @@ async function connect(){
 }
 /* connection problems stay on screen (a toast vanishes before you can read the fix) */
 function connErr(msg){
+  if (!document.getElementById('conn-link')) { toast(msg); return; }
   let el = document.getElementById('conn-err');
   if (!el) { el = document.createElement('div'); el.id = 'conn-err'; el.className = 'blush'; el.style.marginTop = '12px';
     el.style.fontSize = '13px'; el.style.lineHeight = '1.5'; document.getElementById('conn-link')?.closest('.cardx')?.appendChild(el); }
@@ -1204,7 +1205,8 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 /* ================= start ================= */
 load();
 render();
-pull(true);
+connectFromHash().then(used => { if (!used) pull(true); });
+window.addEventListener('hashchange', () => { if (location.hash.startsWith('#connect=')) connectFromHash(); });
 (function(){                      // links from the digest email: ?pay=<client id>
   const p = new URLSearchParams(location.search).get('pay');
   if (p && byId(p)) { location.hash = '#client/' + p; setTimeout(()=>openPay(p), 300); }
