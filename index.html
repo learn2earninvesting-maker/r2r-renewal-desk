@@ -239,7 +239,7 @@ button.rowx,a.rowx{cursor:pointer}
   <div class="side-nav" id="side-nav"></div>
   <div class="side-foot">
     <span class="updated" id="sync-note">On this phone</span>
-    <span class="updated">App version 10</span>
+    <span class="updated">App version 11</span>
   </div>
 </nav>
 <div class="scrim menu" onclick="menu(false)"></div>
@@ -874,7 +874,7 @@ function vSetup(){
     <div class="btn-row"><button class="pill-btn" onclick="exportBackup()">Export backup</button>
       <button class="pill-btn" onclick="document.getElementById('imp').click()">Import backup</button></div></div>
   <div class="sec">Install</div>
-  <div class="cardx pad"><p class="muted" style="margin:0">${installHint()} App version 10.</p>
+  <div class="cardx pad"><p class="muted" style="margin:0">${installHint()} App version 11.</p>
     ${deferredInstall ? `<button class="btn" style="margin-top:12px" onclick="doInstall()">Add to home screen</button>` : ''}</div>`;
 }
 
@@ -1115,7 +1115,7 @@ function showReceipt(rid){
   const x = receiptInfo(rid); if (!x) return toast('That receipt is no longer here');
   const { r, cfg } = x; RC = x;
   document.getElementById('inv-body').innerHTML = `<div class="inv">
-    <div class="inv-head"><div><img src="${LOGO.src}" alt="R2R. Building your wealth, one tutorial at a time" style="width:180px;height:auto;display:block;margin-bottom:12px"><h2 style="font-size:18px">${esc(cfg.biz)}</h2><div class="small" style="margin-top:4px">${esc(cfg.name)}<br>${esc(cfg.email)}${cfg.phone?' · '+esc(cfg.phone):''}</div>
+    <div class="inv-head"><div><img src="${LOGO.src}" alt="R2R. Building your wealth, one tutorial at a time" style="width:150px;height:auto;display:block;margin-bottom:12px"><h2 style="font-size:18px">${esc(cfg.biz)}</h2><div class="small" style="margin-top:4px">${esc(cfg.name)}<br>${esc(cfg.email)}${cfg.phone?' · '+esc(cfg.phone):''}</div>
       <div class="small" style="white-space:pre-line">${esc(cfg.addr)}</div></div>
       <div><div class="inv-lbl">Receipt</div><div style="font-weight:800;font-size:15px">${esc(r.no)}</div>
         <div class="inv-lbl" style="margin-top:12px">Received on</div><div style="font-size:13px">${R2R.fmt(r.date)}</div></div></div>
@@ -1146,8 +1146,8 @@ function receiptPdf(){
   const put = (s, x, y, font, col, w, right) => { const lh = Math.round(parseInt(font.split(' ')[1]) * 1.4); g.fillStyle = col;
     lines(s, font, w).forEach(l => { g.textAlign = right ? 'right' : 'left'; g.fillText(l, x, y); y += lh; }); return y; };
   const rule = (y, h, col) => { g.fillStyle = col; g.fillRect(L, y, R-L, h); }, ink = '#16181D', dim = '#555B63';
-  if (LOGO.naturalWidth) g.drawImage(LOGO, L, 90, 460, 270);
-  let y = put(cfg.biz, L, 420, F(800,32), ink, 620);
+  if (LOGO.naturalWidth) g.drawImage(LOGO, L, 90, 380, 223);
+  let y = put(cfg.biz, L, 373, F(800,32), ink, 620);
   y = put([cfg.name, cfg.email, cfg.phone, cfg.addr].filter(Boolean).join('\n'), L, y, F(400,24), dim, 620);
   put('RECEIPT', R, 145, F(600,20), dim, 400, true); put(r.no, R, 180, F(800,30), ink, 400, true);
   put('RECEIVED ON', R, 245, F(600,20), dim, 400, true); put(R2R.fmt(r.date), R, 280, F(400,26), ink, 400, true);
