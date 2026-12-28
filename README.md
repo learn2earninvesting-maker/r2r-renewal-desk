@@ -67,6 +67,7 @@ Until you press Go live, the autopilot is in **test mode**. Each morning it emai
 | A WhatsApp reminder is due | It shows in red on **Today**. Tap **WhatsApp**, then press Send in WhatsApp. |
 | After 3 reminders, still unpaid | Today shows **Call these**. Call them, then **Record payment** or **Mark lapsed**. |
 | New client | **☰ → Add client**. Nothing else to do. |
+| Client wants a receipt | It opens after **Record payment**, or tap **View receipt** in **Money** or the client's **History** → **Share PDF** |
 | Payment recorded by mistake | **Money** (or the client's **History**) → red bin → choose whether the renewal date goes back |
 | Client added by mistake | Open the client → **Delete this client** |
 | Fee changes or client leaves | **Edit** the fee, or **Mark lapsed** |
