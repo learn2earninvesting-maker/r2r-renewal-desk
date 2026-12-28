@@ -140,6 +140,8 @@ button.rowx,a.rowx{cursor:pointer}
 .stack{display:flex;flex-direction:column;gap:8px;margin-top:14px}
 .link-btn{background:none;border:0;padding:10px 0;font-size:13px;font-weight:700;text-decoration:underline;color:var(--text2)}
 .link-btn.neg{color:var(--neg)}
+.rec-r{display:flex;align-items:center;gap:4px;flex:none;margin-right:-10px}
+.del-btn{width:44px;height:44px;display:grid;place-items:center;background:none;border:0;color:var(--neg);cursor:pointer;flex:none}
 
 .seg{display:flex;background:var(--track);border-radius:12px;padding:4px;gap:2px}
 .seg button{flex:1;min-height:44px;padding:0 6px;border:0;border-radius:9px;background:transparent;font-size:13px;font-weight:700}
@@ -236,7 +238,7 @@ button.rowx,a.rowx{cursor:pointer}
   <div class="side-nav" id="side-nav"></div>
   <div class="side-foot">
     <span class="updated" id="sync-note">On this phone</span>
-    <span class="updated">App version 8</span>
+    <span class="updated">App version 9</span>
   </div>
 </nav>
 <div class="scrim menu" onclick="menu(false)"></div>
@@ -736,10 +738,11 @@ function vClient(id){
     <div class="btn-row">${second}<button class="pill-btn" onclick="showInvoice('${c.id}')">Invoice</button><a class="pill-btn" href="#edit/${c.id}">Edit</a></div>
     ${c.status==='active' ? `<button class="link-btn" onclick="lapse('${c.id}')">Mark lapsed (stops reminders)</button>` : ''}
     ${cyc.wa.length || cyc.waHead ? `<button class="link-btn" onclick="undoWA('${c.id}')">Undo last WhatsApp “sent”</button>` : ''}
+    <button class="link-btn neg" onclick="removeClient('${c.id}')">Delete this client</button>
   </div>
   <div class="sec">History</div>
   <div class="cream">
-    ${recs.map(r => `<div class="rowx"><div><div class="a">Paid · ${esc(r.no)}</div><div class="b">${R2R.fmt(r.date)}${r.period ? ` · year from ${R2R.fmtDM(r.period)}` : ''}</div></div><div class="c pos">${R2R.inr(r.amount)}</div></div>`).join('')}
+    ${recs.map(r => `<div class="rowx"><div><div class="a">Paid · ${esc(r.no)}</div><div class="b">${R2R.fmt(r.date)}${r.period ? ` · year from ${R2R.fmtDM(r.period)}` : ''}</div></div>${recRight(r)}</div>`).join('')}
     <div class="rowx"><div><div class="a">Joined</div><div class="b">${R2R.fmt(c.anchor)}</div></div><div class="c" style="font-weight:600;color:var(--text3)">${c.phone ? esc(c.phone) : ''}</div></div>
   </div>`;
 }
@@ -776,7 +779,7 @@ function vMoney(){
   </div>
   <div class="sec">Receipts <button class="pill-btn" onclick="exportCsv('${fy}')">Export</button></div>
   ${f.recs.length ? `<div class="cream">${f.recs.slice().sort((a,b)=>a.date<b.date?1:-1).map(r => `<div class="rowx"><div><div class="a">${esc(r.name)}</div>
-    <div class="b">${R2R.fmt(r.date)} · ${esc(r.no)}</div></div><div class="c pos">${R2R.inr(r.amount)}</div></div>`).join('')}</div>`
+    <div class="b">${R2R.fmt(r.date)} · ${esc(r.no)}</div></div>${recRight(r)}</div>`).join('')}</div>`
     : `<div class="empty">No receipts in FY ${fy}.</div>`}`;
 }
 
@@ -812,7 +815,7 @@ function vForm(id){
     <div class="rowx"><div class="a">WhatsApp reminders ready for you</div><div class="c">Weekly, up to 3</div></div>
     <div class="rowx"><div class="a">Google Calendar entry</div><div class="c">Automatic</div></div></div>`}
   <button class="btn" form="cform" type="submit" style="margin-top:${editing?'14px':'0'}">${editing ? 'Save changes' : 'Add and start autopilot'}</button>
-  ${editing ? `<div class="stack"><button class="link-btn neg" onclick="removeClient('${c.id}')">Remove ${esc(first(c.name))} completely (receipts are kept)</button></div>` : ''}`;
+  ${editing ? `<div class="stack"><button class="link-btn neg" onclick="removeClient('${c.id}')">Delete this client</button></div>` : ''}`;
 }
 
 function vSetup(){
@@ -874,7 +877,7 @@ function vSetup(){
     <div class="btn-row"><button class="pill-btn" onclick="exportBackup()">Export backup</button>
       <button class="pill-btn" onclick="document.getElementById('imp').click()">Import backup</button></div></div>
   <div class="sec">Install</div>
-  <div class="cardx pad"><p class="muted" style="margin:0">${installHint()} App version 8.</p>
+  <div class="cardx pad"><p class="muted" style="margin:0">${installHint()} App version 9.</p>
     ${deferredInstall ? `<button class="btn" style="margin-top:12px" onclick="doInstall()">Add to home screen</button>` : ''}</div>`;
 }
 
@@ -909,9 +912,73 @@ async function saveClient(e, id){
     location.hash = '#client/' + data.newId;
   }
 }
-async function removeClient(id){
-  const c = byId(id); if (!confirm(`Remove ${c.name}? Their past receipts are kept.`)) return;
-  await act('remove', { id }, 'Removed'); location.hash = '#clients';
+/* --- deleting entries made by mistake --- */
+const recRight = r => `<div class="rec-r"><div class="c pos">${R2R.inr(r.amount)}</div><button class="del-btn" aria-label="Delete payment ${esc(r.no)}, ${esc(r.name)}" onclick="openDelReceipt('${esc(r.id)}')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button></div>`;
+
+/* Change the whole book at once. The autopilot script has no "delete receipt" action, so we take its latest copy,
+   change that and send it back. Its import always switches to test mode, so live mode is put back straight after. */
+async function rewriteBook(change){
+  if (!S.conn) { change(S.db); persist(); return; }
+  let j;
+  try { j = await (await fetch(`${S.conn.url}?a=get&key=${encodeURIComponent(S.conn.key)}`)).json(); }
+  catch(e) { throw new Error('No connection. Nothing was deleted.'); }
+  if (!j.ok) throw new Error(j.error || 'Something went wrong');
+  const db = R2R.normalize(j.db), live = db.cfg.live;
+  change(db);
+  await call('import', { db, force:true });
+  if (!live) return;
+  for (let i = 0; i < 3; i++) { try { await call('live', { live:true }); return; } catch(e) {} }
+  throw new Error('Deleted, but autopilot is now in test mode. Open Setup and tap Go live.');
+}
+async function busyRun(fn, okMsg){
+  document.body.classList.add('busy');
+  try { await fn(); render(); toast(okMsg); return true; }
+  catch(e) { render(); toast(e.message); return false; }
+  finally { document.body.classList.remove('busy'); }
+}
+/* where the renewal date goes if this payment never happened */
+const dueWithout = (c, r) => r.period && R2R.addYears(r.period, 1) === c.due ? r.period : R2R.addYears(c.due, -1);
+
+function openDelReceipt(rid){
+  const r = S.db.receipts.find(x => x.id === rid); if (!r) return;
+  const c = byId(r.clientId), latest = c && r.period && R2R.addYears(r.period, 1) === c.due;
+  const back = c && dueWithout(c, r);
+  const d = c ? R2R.diff(today(), back) : 0;
+  const mails = c && c.email && c.status === 'active' && S.conn && S.db.cfg.live && d <= R2R.HEADSUP_DAYS && d >= -R2R.INVOICE_GRACE;
+  const move = c ? `<button class="${latest ? 'btn' : 'pill-btn'}" style="min-height:48px" onclick="doDelReceipt('${esc(rid)}','${back}')">Delete, renewal goes back to ${R2R.fmt(back)}</button>` : '';
+  const keep = `<button class="${latest ? 'pill-btn' : 'btn'}" style="min-height:48px" onclick="doDelReceipt('${esc(rid)}','')">${c ? `Delete, renewal stays ${R2R.fmt(c.due)}` : 'Delete payment'}</button>`;
+  openSheet(`<div class="sheet-head"><div><div class="pg-kicker">${esc(r.no)} · ${R2R.fmt(r.date)}</div><div class="t">Delete ${R2R.inr(r.amount)} from ${esc(first(r.name))}?</div></div>${xBtn}</div>
+    <p class="muted">This can’t be undone. The number ${esc(r.no)} is not given to anyone else.${mails ? ` If the renewal goes back, ${esc(first(c.name))} may get the renewal email again at the next morning run.` : ''}</p>
+    <div class="stack">${latest ? move + keep : keep + move}</div>`);
+}
+async function doDelReceipt(rid, back){
+  closeSheet();
+  let cid = null;
+  const ok = await busyRun(() => rewriteBook(db => {
+    const r = db.receipts.find(x => x.id === rid); if (!r) throw new Error('That payment is already gone');
+    db.receipts = db.receipts.filter(x => x.id !== rid);
+    const c = back && db.clients.find(x => x.id === r.clientId); if (!c) return;
+    cid = c.id; c.due = back; R2R.ensure(c);
+    if (r.period === back && back <= today()) c.cycle.invNo = r.no;      // still owed: keep its number for the real payment
+  }), 'Payment deleted');
+  if (ok && cid && S.conn) try { await call('edit', { id:cid }); } catch(e) {}      // makes the autopilot move the calendar entry
+}
+function removeClient(id){
+  const c = byId(id); if (!c) return;
+  const n = S.db.receipts.filter(r => r.clientId === id).length;
+  openSheet(`<div class="sheet-head"><div><div class="pg-kicker">This can’t be undone</div><div class="t">Delete ${esc(c.name)}?</div></div>${xBtn}</div>
+    <p class="muted">${n ? `They have ${n} payment${n===1?'':'s'} recorded. Delete those too if the whole entry was a mistake. Keep them if the money really came in.` : 'They come off your list and all reminders stop.'}</p>
+    <div class="stack">${n ? `<button class="btn" onclick="doRemoveClient('${id}',true)">Delete client and payments</button>
+      <button class="pill-btn" style="min-height:48px" onclick="doRemoveClient('${id}',false)">Delete client, keep payments</button>`
+      : `<button class="btn" onclick="doRemoveClient('${id}',false)">Delete client</button>`}</div>`);
+}
+async function doRemoveClient(id, withReceipts){
+  closeSheet();
+  const ok = await busyRun(async () => {
+    if (withReceipts) await rewriteBook(db => { db.receipts = db.receipts.filter(r => r.clientId !== id); });
+    await call('remove', { id });
+  }, 'Client deleted');
+  if (ok) location.hash = '#clients';
 }
 async function lapse(id){
   const c = byId(id); if (!confirm(`Mark ${c.name} as lapsed? Reminders stop. You can make them active again any time.`)) return;
