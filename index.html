@@ -140,6 +140,7 @@ button.rowx,a.rowx{cursor:pointer}
 .stack{display:flex;flex-direction:column;gap:8px;margin-top:14px}
 .link-btn{background:none;border:0;padding:10px 0;font-size:13px;font-weight:700;text-decoration:underline;color:var(--text2)}
 .link-btn.neg{color:var(--neg)}
+.view-r{background:none;border:0;padding:6px 12px 6px 0;min-height:32px;font-size:13px;font-weight:700;text-decoration:underline;color:var(--ink);cursor:pointer}
 .rec-r{display:flex;align-items:center;gap:4px;flex:none;margin-right:-10px}
 .del-btn{width:44px;height:44px;display:grid;place-items:center;background:none;border:0;color:var(--neg);cursor:pointer;flex:none}
 
@@ -238,7 +239,7 @@ button.rowx,a.rowx{cursor:pointer}
   <div class="side-nav" id="side-nav"></div>
   <div class="side-foot">
     <span class="updated" id="sync-note">On this phone</span>
-    <span class="updated">App version 9</span>
+    <span class="updated">App version 10</span>
   </div>
 </nav>
 <div class="scrim menu" onclick="menu(false)"></div>
@@ -249,11 +250,7 @@ button.rowx,a.rowx{cursor:pointer}
 <div class="sheet" id="sheet" role="dialog" aria-modal="true"></div>
 
 <div class="inv-wrap" id="inv-wrap">
-  <div class="inv-tools">
-    <button class="pill-btn" onclick="printInvoice()">Print / Save PDF</button>
-    <button class="pill-btn" onclick="copy(lastInvText,'Invoice copied')">Copy as text</button>
-    <button class="pill-btn" onclick="closeInvoice()">Close</button>
-  </div>
+  <div class="inv-tools" id="inv-tools"></div>
   <div id="inv-body"></div>
 </div>
 
@@ -742,7 +739,7 @@ function vClient(id){
   </div>
   <div class="sec">History</div>
   <div class="cream">
-    ${recs.map(r => `<div class="rowx"><div><div class="a">Paid · ${esc(r.no)}</div><div class="b">${R2R.fmt(r.date)}${r.period ? ` · year from ${R2R.fmtDM(r.period)}` : ''}</div></div>${recRight(r)}</div>`).join('')}
+    ${recs.map(r => `<div class="rowx"><div><div class="a">Paid · ${esc(r.no)}</div><div class="b">${R2R.fmt(r.date)}${r.period ? ` · year from ${R2R.fmtDM(r.period)}` : ''}</div>${viewBtn(r)}</div>${recRight(r)}</div>`).join('')}
     <div class="rowx"><div><div class="a">Joined</div><div class="b">${R2R.fmt(c.anchor)}</div></div><div class="c" style="font-weight:600;color:var(--text3)">${c.phone ? esc(c.phone) : ''}</div></div>
   </div>`;
 }
@@ -779,7 +776,7 @@ function vMoney(){
   </div>
   <div class="sec">Receipts <button class="pill-btn" onclick="exportCsv('${fy}')">Export</button></div>
   ${f.recs.length ? `<div class="cream">${f.recs.slice().sort((a,b)=>a.date<b.date?1:-1).map(r => `<div class="rowx"><div><div class="a">${esc(r.name)}</div>
-    <div class="b">${R2R.fmt(r.date)} · ${esc(r.no)}</div></div>${recRight(r)}</div>`).join('')}</div>`
+    <div class="b">${R2R.fmt(r.date)} · ${esc(r.no)}</div>${viewBtn(r)}</div>${recRight(r)}</div>`).join('')}</div>`
     : `<div class="empty">No receipts in FY ${fy}.</div>`}`;
 }
 
@@ -877,7 +874,7 @@ function vSetup(){
     <div class="btn-row"><button class="pill-btn" onclick="exportBackup()">Export backup</button>
       <button class="pill-btn" onclick="document.getElementById('imp').click()">Import backup</button></div></div>
   <div class="sec">Install</div>
-  <div class="cardx pad"><p class="muted" style="margin:0">${installHint()} App version 9.</p>
+  <div class="cardx pad"><p class="muted" style="margin:0">${installHint()} App version 10.</p>
     ${deferredInstall ? `<button class="btn" style="margin-top:12px" onclick="doInstall()">Add to home screen</button>` : ''}</div>`;
 }
 
@@ -1008,7 +1005,8 @@ async function doPay(id){
   if (!date) return toast('Pick the date it was received');
   if (amt === '' || isNaN(+amt)) return toast('Enter the amount received');
   closeSheet();
-  await act('pay', { id, amount:+amt, date }, r => `Logged ${r.no}${r.emailed ? ' · receipt emailed' : ''} · next renewal ${R2R.fmt(byId(id).due)}`);
+  const rec = await act('pay', { id, amount:+amt, date }, r => `Logged ${r.no}${r.emailed ? ' · receipt emailed' : ''} · next renewal ${R2R.fmt(byId(id).due)}`);
+  if (rec && rec.id) showReceipt(rec.id);
 }
 
 let WA = null;
@@ -1097,7 +1095,89 @@ function showInvoice(id){
       <div style="white-space:pre-line;margin-bottom:14px">${esc(pay || (cfg.qr ? '' : 'Add your UPI ID in Setup'))}</div>
       <div style="font-size:11px;color:#6b7280">Educational tutoring services. Fees are non-refundable once the subscription period begins. This is a service invoice; no goods have been supplied.</div></div></div>`;
   lastInvText = `INVOICE ${no}\n${cfg.biz} — ${cfg.name}\n\nBilled to: ${c.name}\nIssued: ${R2R.fmt(issued)}\nDue: ${R2R.fmt(c.due)}\n\n${desc}\nPeriod: ${R2R.fmt(c.due)} to ${R2R.fmt(end)}\n\nTOTAL PAYABLE: ${R2R.inr(c.amount)}\n(Rupees ${R2R.words(c.amount)} only)\n\nHow to pay:\n${pay}`;
+  document.getElementById('inv-tools').innerHTML = `<button class="pill-btn" onclick="printInvoice()">Print / Save PDF</button>
+    <button class="pill-btn" onclick="copy(lastInvText,'Invoice copied')">Copy as text</button>
+    <button class="pill-btn" onclick="closeInvoice()">Close</button>`;
   document.getElementById('inv-wrap').classList.add('on');
+}
+
+/* --- receipt (opens after a payment is recorded, and from any receipt line) --- */
+const viewBtn = r => `<button class="view-r" onclick="showReceipt('${esc(r.id)}')">View receipt</button>`;
+let RC = null;
+function receiptInfo(rid){
+  const r = S.db.receipts.find(x => x.id === rid); if (!r) return null;
+  const c = byId(r.clientId), cfg = S.db.cfg;
+  return { r, cfg, name:r.name, email:c ? c.email : '', phone:c ? c.phone : '', desc:(c && c.note) || 'Annual personal finance tutoring programme',
+    period: r.period ? `${R2R.fmt(r.period)} to ${R2R.fmt(R2R.addDays(R2R.addYears(r.period,1),-1))}` : '' };
+}
+function showReceipt(rid){
+  const x = receiptInfo(rid); if (!x) return toast('That receipt is no longer here');
+  const { r, cfg } = x; RC = x;
+  document.getElementById('inv-body').innerHTML = `<div class="inv">
+    <div class="inv-head"><div><h2>${esc(cfg.biz)}</h2><div class="small" style="margin-top:4px">${esc(cfg.name)}<br>${esc(cfg.email)}${cfg.phone?' · '+esc(cfg.phone):''}</div>
+      <div class="small" style="white-space:pre-line">${esc(cfg.addr)}</div></div>
+      <div><div class="inv-lbl">Receipt</div><div style="font-weight:800;font-size:15px">${esc(r.no)}</div>
+        <div class="inv-lbl" style="margin-top:12px">Received on</div><div style="font-size:13px">${R2R.fmt(r.date)}</div></div></div>
+    <div class="inv-lbl">Received from</div><div style="font-weight:800;font-size:16px">${esc(x.name)}</div>
+    <div class="small">${[x.email, x.phone].filter(Boolean).map(esc).join(' · ')}</div>
+    <table><thead><tr><th>Description</th><th class="num">Amount</th></tr></thead><tbody>
+      <tr><td>${esc(x.desc)}${x.period ? `<div class="small" style="margin-top:4px">Subscription period ${x.period}</div>` : ''}</td><td class="num">${R2R.inr(r.amount)}</td></tr>
+      <tr class="total"><td>Amount received</td><td class="num">${R2R.inr(r.amount)}</td></tr></tbody></table>
+    <div class="small" style="font-style:italic">Rupees ${R2R.words(r.amount)} only.</div>
+    <div class="inv-foot">Thank you. Your payment has been received.</div></div>`;
+  document.getElementById('inv-tools').innerHTML = `<button class="pill-btn" onclick="shareReceipt()">Share PDF</button>
+    <button class="pill-btn" onclick="receiptWA()">WhatsApp message</button>
+    <button class="pill-btn" onclick="printInvoice()">Print</button>
+    <button class="pill-btn" onclick="closeInvoice()">Close</button>`;
+  document.getElementById('inv-wrap').classList.add('on');
+}
+function receiptWA(){
+  const { r, cfg, period } = RC;
+  window.open(R2R.waLink(RC.phone, `Hi ${first(RC.name)},\n\nThank you, I’ve received your payment of ${R2R.inr(r.amount)} for ${cfg.biz} on ${R2R.fmt(r.date)}.\n\nReceipt no: ${r.no}${period ? `\nSubscription period: ${period}` : ''}\n\n— ${first(cfg.name)}`), '_blank');
+}
+/* The receipt drawn as one A4 page and wrapped in a PDF, so no outside library is needed. */
+function receiptPdf(){
+  const { r, cfg } = RC, W = 1240, H = 1754, L = 110, R = W - 110, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0,0,W,H);
+  const lines = (s, font, w) => { g.font = font; const out = [];
+    String(s||'').split('\n').forEach(p => { let l = ''; p.split(' ').forEach(k => { const n = l ? l+' '+k : k; if (l && g.measureText(n).width > w) { out.push(l); l = k; } else l = n; }); out.push(l); }); return out; };
+  const F = (wt, px) => `${wt} ${px}px Archivo, Arial, sans-serif`;
+  const put = (s, x, y, font, col, w, right) => { const lh = Math.round(parseInt(font.split(' ')[1]) * 1.4); g.fillStyle = col;
+    lines(s, font, w).forEach(l => { g.textAlign = right ? 'right' : 'left'; g.fillText(l, x, y); y += lh; }); return y; };
+  const rule = (y, h, col) => { g.fillStyle = col; g.fillRect(L, y, R-L, h); }, ink = '#16181D', dim = '#555B63';
+  let y = put(cfg.biz, L, 160, F(800,46), ink, 620);
+  y = put([cfg.name, cfg.email, cfg.phone, cfg.addr].filter(Boolean).join('\n'), L, y, F(400,24), dim, 620);
+  put('RECEIPT', R, 145, F(600,20), dim, 400, true); put(r.no, R, 180, F(800,30), ink, 400, true);
+  put('RECEIVED ON', R, 245, F(600,20), dim, 400, true); put(R2R.fmt(r.date), R, 280, F(400,26), ink, 400, true);
+  y = Math.max(y, 310) + 10; rule(y, 4, ink); y += 75;
+  y = put('RECEIVED FROM', L, y, F(600,20), dim, 900) + 12;
+  y = put(RC.name, L, y, F(800,34), ink, 1000);
+  const who = [RC.email, RC.phone].filter(Boolean).join(' · '); if (who) y = put(who, L, y, F(400,24), dim, 1000);
+  y += 50; put('AMOUNT', R, y, F(600,20), dim, 300, true); put('DESCRIPTION', L, y, F(600,20), dim, 600); y += 20; rule(y, 2, '#D9DCD2'); y += 55;
+  put(R2R.inr(r.amount), R, y, F(400,28), ink, 300, true);
+  y = put(RC.desc, L, y, F(400,28), ink, 740); if (RC.period) y = put('Subscription period ' + RC.period, L, y, F(400,24), dim, 740);
+  rule(y, 2, '#ECEEE7'); y += 65;
+  put(R2R.inr(r.amount), R, y, F(800,36), ink, 400, true); y = put('Amount received', L, y, F(800,36), ink, 600) + 10;
+  y = put('Rupees ' + R2R.words(r.amount) + ' only.', L, y, F(400,24), dim, 1000) + 50;
+  rule(y, 2, '#D9DCD2'); put('Thank you. Your payment has been received.', L, y + 50, F(400,24), dim, 1000);
+  const jpg = atob(cv.toDataURL('image/jpeg', .92).split(',')[1]), draw = 'q 595 0 0 842 0 0 cm /I Do Q';
+  const objs = ['<</Type/Catalog/Pages 2 0 R>>', '<</Type/Pages/Kids[3 0 R]/Count 1>>',
+    '<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</XObject<</I 4 0 R>>>>/Contents 5 0 R>>',
+    `<</Type/XObject/Subtype/Image/Width ${W}/Height ${H}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${jpg.length}>>stream\n${jpg}\nendstream`,
+    `<</Length ${draw.length}>>stream\n${draw}\nendstream`];
+  let out = '%PDF-1.4\n'; const at = [];
+  objs.forEach((o,i) => { at.push(out.length); out += `${i+1} 0 obj\n${o}\nendobj\n`; });
+  const xr = out.length;
+  out += `xref\n0 6\n0000000000 65535 f \n${at.map(n => String(n).padStart(10,'0') + ' 00000 n \n').join('')}trailer\n<</Size 6/Root 1 0 R>>\nstartxref\n${xr}\n%%EOF`;
+  const u = new Uint8Array(out.length); for (let i = 0; i < out.length; i++) u[i] = out.charCodeAt(i);
+  return new File([u], `Receipt ${r.no.replace(/[^\w-]+/g,'-')} ${RC.name.replace(/[\\/:*?"<>|]+/g,' ').trim()}.pdf`, { type:'application/pdf' });
+}
+async function shareReceipt(){
+  const f = receiptPdf();
+  if (navigator.canShare && navigator.canShare({ files:[f] })) {
+    try { await navigator.share({ files:[f] }); return; } catch(e) { if (e.name === 'AbortError') return; }
+  }
+  download(f.name, f, f.type); toast('Receipt saved to your downloads');
 }
 function closeInvoice(){ document.getElementById('inv-wrap').classList.remove('on'); }
 function printInvoice(){ document.body.classList.add('printing'); window.print(); setTimeout(()=>document.body.classList.remove('printing'), 500); }
